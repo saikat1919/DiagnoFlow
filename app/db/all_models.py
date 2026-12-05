@@ -11,3 +11,4 @@ from app.modules.purchases.models import PurchaseOrder, PurchaseOrderItem
 from app.modules.prescriptions.models import Prescription, PrescriptionItem
 from app.modules.sales.models import Sale, SaleItem
 from app.modules.knowledge.models import KnowledgeChunk
+from app.modules.doctors.models import Doctor, DoctorSchedule

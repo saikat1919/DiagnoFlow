@@ -78,3 +78,17 @@ async def require_admin_or_pharmacy(user: CurrentUserDep) -> User:
     return user
 
 AdminOrPharmacyDep = Annotated[User, Depends(require_admin_or_pharmacy)]
+
+async def require_doctor(user: CurrentUserDep) -> User:
+    if user.role != Role.DOCTOR:
+        raise ForbiddenError("Doctor privileges required")
+    return user
+
+DoctorDep = Annotated[User, Depends(require_doctor)]
+
+async def require_patient(user: CurrentUserDep) -> User:
+    if user.role != Role.PATIENT or user.patient_id is None:
+        raise ForbiddenError("Patient privileges required")
+    return user
+
+PatientDep = Annotated[User, Depends(require_patient)]
