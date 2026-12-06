@@ -127,6 +127,7 @@ export const ROLES = {
   LAB_TECHNICIAN: 'LAB_TECHNICIAN',
   PHARMACIST: 'PHARMACIST',
   PHARMACY_MANAGER: 'PHARMACY_MANAGER',
+  DOCTOR: 'DOCTOR',
   PATIENT: 'PATIENT',
 }
 
@@ -169,4 +170,38 @@ export function fullName(p) {
 export function userName(u) {
   if (!u) return '—'
   return [u.first_name, u.last_name].filter(Boolean).join(' ') || u.mobile_number || '—'
+}
+
+// ---------- Doctors and appointments helpers ----------
+
+// Backend weekday numbers: 0 = Monday ... 5 = Saturday, 6 = Sunday
+export const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+
+// Show Saturday first, because the week starts on Saturday in Bangladesh
+export const DAY_DISPLAY_ORDER = [5, 6, 0, 1, 2, 3, 4]
+
+// Date as YYYY-MM-DD in the browser's own (local) time.
+// todayISO() above uses UTC, which can be one day behind in Bangladesh
+// between midnight and 6 am, so use this one for booking dates.
+export function localDateISO(offsetDays = 0) {
+  const d = new Date()
+  d.setDate(d.getDate() + offsetDays)
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${month}-${day}`
+}
+
+// "14:00:00" -> "2:00 PM"
+export function formatTime(value) {
+  if (!value) return '—'
+  const [h, m] = String(value).split(':')
+  const hour = Number(h)
+  const suffix = hour >= 12 ? 'PM' : 'AM'
+  const hour12 = hour % 12 === 0 ? 12 : hour % 12
+  return `${hour12}:${m} ${suffix}`
+}
+
+export function doctorName(d) {
+  if (!d || !d.user) return '—'
+  return `Dr. ${d.user.first_name} ${d.user.last_name}`
 }
