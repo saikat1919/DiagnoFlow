@@ -3,7 +3,7 @@ from fastapi import APIRouter, status, Depends
 from typing import Annotated
 from fastapi.security import OAuth2PasswordRequestForm
 from app.modules.users.models import Role
-from app.modules.users.schemas import ReadUser, CreateUserStaff, Token, UserUpdate, PatientAccountCreate
+from app.modules.users.schemas import ReadUser, CreateUserStaff, Token, UserUpdate, PatientAccountCreate, PublicSignup
 from app.modules.users.dependencies import UserServiceDep, CurrentUserDep, AdminDep, AdminOrReceptionistDep
 
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
@@ -32,6 +32,10 @@ async def me_edit(data: UserUpdate, service: UserServiceDep, user: CurrentUserDe
 @auth_router.post("/register/patient", response_model=ReadUser, status_code=status.HTTP_201_CREATED)
 async def register_patient(data: PatientAccountCreate, service: UserServiceDep, admin_or_staff: AdminOrReceptionistDep) -> ReadUser:
     return await service.create_patient_account(data)
+
+@auth_router.post("/signup", response_model=ReadUser, status_code=status.HTTP_201_CREATED)
+async def signup(data: PublicSignup, service: UserServiceDep) -> ReadUser:
+    return await service.signup_patient(data)
 
 @user_router.get("", response_model=list[ReadUser], status_code=status.HTTP_200_OK)
 async def list_users(
