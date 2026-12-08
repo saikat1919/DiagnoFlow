@@ -8,10 +8,12 @@ from app.modules.diagnostic_orders.controllers import diagnostic_order_router
 from app.modules.test_reports.controllers import test_report_router
 from app.modules.inventory.controllers import inventory_router
 from app.modules.purchases.controllers import purchase_router
-from app.modules.prescriptions.controllers import prescription_router
+from app.modules.prescriptions.controllers import prescription_router, doctor_prescription_router
 from app.modules.sales.controllers import sale_router
 from app.modules.knowledge.controllers import knowledge_router
 from app.modules.chat.controllers import chat_router
+from app.modules.doctors.controllers import doctor_admin_router, doctor_portal_router, doctor_public_router
+from app.modules.appointments.controllers import appointment_router, doctor_appointment_router
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(auth_router)
@@ -29,3 +31,9 @@ api_router.include_router(prescription_router)
 api_router.include_router(sale_router)
 api_router.include_router(knowledge_router)
 api_router.include_router(chat_router)
+api_router.include_router(doctor_admin_router)
+api_router.include_router(doctor_portal_router)
+api_router.include_router(doctor_public_router)
+api_router.include_router(appointment_router)
+api_router.include_router(doctor_appointment_router)
+api_router.include_router(doctor_prescription_router)

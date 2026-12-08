@@ -2,6 +2,7 @@ import uuid
 from typing import Annotated
 from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator
 from app.modules.users.models import Role, STAFF_ROLES
+from app.modules.patients.models import Sex
 
 
 MOBILE_NUMBER_PATTERN = r"^\+?\d{11,13}$"
@@ -30,6 +31,17 @@ class PatientAccountCreate(BaseModel):
 
     username: str = Field(min_length=11, max_length=14)
     password: str = Field(min_length=8, max_length=128)
+
+class PublicSignup(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    first_name: str = Field(min_length=1, max_length=50)
+    last_name: str = Field(min_length=1, max_length=50)
+    mobile_number: str = Field(pattern=MOBILE_NUMBER_PATTERN)
+    sex: Sex
+    age: int = Field(ge=0, le=120)
+    password: str = Field(min_length=8, max_length=128)
+    email: EmailStr | None = None
 
 class UserUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)

@@ -11,6 +11,7 @@ class Role(str, enum.Enum):
     LAB_TECHNICIAN = "lab_technician"
     PHARMACIST = "pharmacist"
     PHARMACY_MANAGER = "pharmacy_manager"
+    DOCTOR = "doctor"
     PATIENT = "patient"
 
 STAFF_ROLES = {

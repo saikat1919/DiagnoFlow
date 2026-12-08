@@ -8,12 +8,18 @@ const PAYMENT_METHODS = ['cash', 'bkash', 'card', 'other']
 /* ---------------- Prescriptions ---------------- */
 
 export function PrescriptionsView({ user }) {
-  const isPatient = userRole(user) === 'PATIENT'
-  const canPharmacy = ['PHARMACIST', 'PHARMACY_MANAGER'].includes(userRole(user))
+  const role = userRole(user)
+  const isPatient = role === 'PATIENT'
+  const canPharmacy = ['PHARMACIST', 'PHARMACY_MANAGER'].includes(role)
+  const canOrder = ['SYSTEM_ADMIN', 'RECEPTIONIST'].includes(role)
   const [rows, setRows] = useState([])
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [onlyPendingTests, setOnlyPendingTests] = useState(false)
   const [patients, setPatients] = useState([])
   const [medicines, setMedicines] = useState([])
   const [form, setForm] = useState({ patient_id: '', prescriber_name: '', prescription_date: todayISO(), notes: '', items: [] })
@@ -25,9 +31,15 @@ export function PrescriptionsView({ user }) {
     setLoading(true)
     setError('')
     try {
-      const path = isPatient
-        ? `/prescriptions/me${qs({ page, page_size: PAGE_SIZE })}`
-        : `/prescriptions${qs({ page, page_size: PAGE_SIZE })}`
+      let path
+      if (isPatient) {
+        path = `/prescriptions/me${qs({ page, page_size: PAGE_SIZE })}`
+      } else if (canPharmacy) {
+        // pharmacy search: by patient phone number, patient number or name
+        path = `/prescriptions/pharmacy${qs({ q: search, page, page_size: PAGE_SIZE })}`
+      } else {
+        path = `/prescriptions${qs({ q: search, has_pending_tests: onlyPendingTests ? 'true' : '', page, page_size: PAGE_SIZE })}`
+      }
       const data = await api(path)
       setRows(Array.isArray(data) ? data : data.items || [])
     } catch (e) {
@@ -35,7 +47,7 @@ export function PrescriptionsView({ user }) {
     } finally {
       setLoading(false)
     }
-  }, [isPatient, page])
+  }, [isPatient, canPharmacy, search, onlyPendingTests, page])
 
   useEffect(() => { load() }, [load])
 
@@ -64,9 +76,13 @@ export function PrescriptionsView({ user }) {
     }
   }
 
+  async function fetchOne(id) {
+    return isPatient ? api(`/prescriptions/me/${id}`) : api(`/prescriptions/${id}`)
+  }
+
   async function refreshSelected(id) {
     try {
-      const fresh = isPatient ? await api(`/prescriptions/me/${id}`) : await api(`/prescriptions/${id}`)
+      const fresh = await fetchOne(id)
       setSelected(fresh)
       setRows((rs) => rs.map((r) => (r.id === id ? fresh : r)))
     } catch (e) {
@@ -107,11 +123,54 @@ export function PrescriptionsView({ user }) {
     }
   }
 
+  // Receptionist: turn the tests the doctor asked for into a diagnostic order
+  async function createOrder(p) {
+    setError('')
+    setNotice('')
+    try {
+      const order = await api(`/prescriptions/${p.id}/create-order`, { method: 'POST' })
+      setNotice(`Order ${order.invoice_no} created, total ${money(order.total_amount)}. Collect the payment, then mark it paid in Orders.`)
+      await refreshSelected(p.id)
+      load()
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+
+  const hasTests = selected && selected.tests && selected.tests.length > 0
+
   return (
     <div>
       <h2>{isPatient ? 'My prescriptions' : 'Prescriptions'}</h2>
-      <p className="lead">Items start unmatched. Pharmacy matches each item to a medicine; delivery happens only through a sale.</p>
+      <p className="lead">
+        {isPatient
+          ? 'Prescriptions written by your doctor, with the medicines and tests.'
+          : 'Items start unmatched. Pharmacy matches each item to a medicine; delivery happens only through a sale.'}
+      </p>
       <ErrorBanner error={error} onClose={() => setError('')} />
+      {notice ? (
+        <div className="ok-banner" role="status">
+          <span>{notice}</span>
+          <button type="button" className="link-btn" onClick={() => setNotice('')}>Dismiss</button>
+        </div>
+      ) : null}
+
+      {!isPatient ? (
+        <div className="card">
+          <form className="toolbar" onSubmit={(e) => { e.preventDefault(); setPage(1); setSearch(searchInput.trim()) }}>
+            <Field label={canPharmacy ? 'Find a prescription by patient phone number' : 'Search by patient phone, name, patient number or prescriber'}>
+              <input value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="e.g. 01711000001" />
+            </Field>
+            <button type="submit">Search</button>
+          </form>
+          {canOrder ? (
+            <label className="check-list" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <input type="checkbox" style={{ width: 'auto' }} checked={onlyPendingTests} onChange={(e) => { setOnlyPendingTests(e.target.checked); setPage(1) }} />
+              Only prescriptions with tests that still need a diagnostic order
+            </label>
+          ) : null}
+        </div>
+      ) : null}
 
       {!isPatient ? (
         <div className="card">
@@ -171,7 +230,7 @@ export function PrescriptionsView({ user }) {
                     <td>{p.items.length}</td>
                     <td>
                       <button type="button" className="small" onClick={async () => {
-                        try { setSelected(isPatient ? await api(`/prescriptions/me/${p.id}`) : await api(`/prescriptions/${p.id}`)) } catch (e) { setError(e.message) }
+                        try { setSelected(await fetchOne(p.id)) } catch (e) { setError(e.message) }
                       }}>
                         Details
                       </button>
@@ -189,35 +248,58 @@ export function PrescriptionsView({ user }) {
         <div className="card">
           <h3>Prescription — <Badge value={selected.status} /></h3>
           <p className="muted">{selected.prescriber_name} · {selected.prescription_date}{selected.notes ? ` · ${selected.notes}` : ''}</p>
-          <div className="table-wrap">
-            <table>
-              <thead><tr><th>Medicine</th><th>Strength</th><th>Prescribed</th><th>Delivered</th><th>Status</th>{canPharmacy ? <th>Match / mark</th> : null}</tr></thead>
-              <tbody>
-                {selected.items.map((it) => (
-                  <tr key={it.id}>
-                    <td>{it.medicine ? `${it.medicine.brand_name} ${it.medicine.strength}` : it.medicine_name}</td>
-                    <td>{it.strength || '—'}</td>
-                    <td>{it.quantity_prescribed}</td>
-                    <td>{it.quantity_delivered}</td>
-                    <td><Badge value={it.dispense_status} /></td>
-                    {canPharmacy ? (
-                      <td>
-                        <div className="row-actions">
-                          <select aria-label="Match medicine" value={matchDraft[it.id] || ''} onChange={(e) => setMatchDraft({ ...matchDraft, [it.id]: e.target.value })} style={{ width: 'auto' }}>
-                            <option value="">Match to…</option>
-                            {medicines.map((m) => <option key={m.id} value={m.id}>{m.brand_name} {m.strength}</option>)}
-                          </select>
-                          <button type="button" className="small" disabled={!matchDraft[it.id] || it.quantity_delivered > 0} onClick={() => matchItem(it)}>Match</button>
-                          <button type="button" className="small" disabled={it.quantity_delivered > 0} onClick={() => markNotAvailable(it)}>Not available</button>
-                        </div>
-                      </td>
-                    ) : null}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {selected.diagnosis ? <p><strong>Diagnosis:</strong> {selected.diagnosis}</p> : null}
+
+          {selected.items.length ? (
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th>Medicine</th><th>Strength</th><th>How to take</th><th>Prescribed</th><th>Delivered</th><th>Status</th>{canPharmacy ? <th>Match / mark</th> : null}</tr></thead>
+                <tbody>
+                  {selected.items.map((it) => (
+                    <tr key={it.id}>
+                      <td>{it.medicine ? `${it.medicine.brand_name} ${it.medicine.strength}` : it.medicine_name}</td>
+                      <td>{it.strength || '—'}</td>
+                      <td>{it.instructions || '—'}</td>
+                      <td>{it.quantity_prescribed}</td>
+                      <td>{it.quantity_delivered}</td>
+                      <td><Badge value={it.dispense_status} /></td>
+                      {canPharmacy ? (
+                        <td>
+                          <div className="row-actions">
+                            <select aria-label="Match medicine" value={matchDraft[it.id] || ''} onChange={(e) => setMatchDraft({ ...matchDraft, [it.id]: e.target.value })} style={{ width: 'auto' }}>
+                              <option value="">Match to…</option>
+                              {medicines.map((m) => <option key={m.id} value={m.id}>{m.brand_name} {m.strength}</option>)}
+                            </select>
+                            <button type="button" className="small" disabled={!matchDraft[it.id] || it.quantity_delivered > 0} onClick={() => matchItem(it)}>Match</button>
+                            <button type="button" className="small" disabled={it.quantity_delivered > 0} onClick={() => markNotAvailable(it)}>Not available</button>
+                          </div>
+                        </td>
+                      ) : null}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : <p className="muted">No medicines on this prescription.</p>}
+
+          {hasTests && !canPharmacy ? (
+            <>
+              <h3 style={{ marginTop: 16 }}>Tests to do</h3>
+              <ul>
+                {selected.tests.map((t) => <li key={t.test.test_code}>{t.test.test_code} — {t.test.test_name}</li>)}
+              </ul>
+              {selected.diagnostic_order_id ? (
+                <p className="muted">A diagnostic order has been created for these tests.</p>
+              ) : isPatient ? (
+                <p className="muted">Please go to the front desk to pay for these tests.</p>
+              ) : null}
+            </>
+          ) : null}
+
           <div className="row-actions" style={{ marginTop: 12 }}>
+            {canOrder && hasTests && !selected.diagnostic_order_id && selected.status !== 'cancelled' ? (
+              <button type="button" className="primary" onClick={() => createOrder(selected)}>Create diagnostic order for these tests</button>
+            ) : null}
             {canPharmacy && selected.status !== 'dispensed' && selected.status !== 'cancelled' ? (
               <ConfirmButton label="Cancel prescription" className="danger" onConfirm={() => cancelPrescription(selected)} />
             ) : null}

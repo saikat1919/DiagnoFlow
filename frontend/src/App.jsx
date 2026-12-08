@@ -5,6 +5,10 @@ import { CatalogueView, OrdersView, ReportsView } from './views/operations.jsx'
 import { InventoryView, MedicinesView, PharmacyView, PurchasesView } from './views/pharmacy.jsx'
 import { ChatView, PrescriptionsView, SalesView } from './views/care.jsx'
 import { Dashboard, PatientsView, UsersView, PatientAccountView } from './views/people.jsx'
+import { SignupPage } from './views/signup.jsx'
+import { BookAppointmentView, MyAppointmentsView, ReceptionAppointmentsView } from './views/appointments.jsx'
+import { DoctorsAdminView } from './views/doctors.jsx'
+import { DoctorAppointmentsView, DoctorDashboard, DoctorPatientsView } from './views/portal.jsx'
 
 // Navigation, by role. The backend enforces the same rules; hiding a
 // page here is only for clarity — a forbidden call still returns 403.
@@ -12,6 +16,8 @@ const NAV = {
   SYSTEM_ADMIN: [
     ['dashboard', 'Dashboard'],
     ['users', 'Users'],
+    ['doctors', 'Doctors'],
+    ['appointments', 'Appointments'],
     ['patients', 'Patients'],
     ['orders', 'Orders'],
     ['reports', 'Reports'],
@@ -27,6 +33,7 @@ const NAV = {
     ['dashboard', 'Dashboard'],
     ['patients', 'Patients'],
     ['patient-accounts', 'Patient accounts'],
+    ['appointments', 'Appointments'],
     ['orders', 'Orders'],
     ['reports', 'Reports'],
     ['catalogue', 'Test catalogue'],
@@ -60,8 +67,15 @@ const NAV = {
     ['sales', 'Sales'],
     ['chat', 'Assistant'],
   ],
+  DOCTOR: [
+    ['dashboard', 'Dashboard'],
+    ['doctor-appointments', 'My appointments'],
+    ['doctor-patients', 'My patients'],
+  ],
   PATIENT: [
     ['dashboard', 'Dashboard'],
+    ['book', 'Book appointment'],
+    ['my-appointments', 'My appointments'],
     ['orders', 'My orders'],
     ['reports', 'My reports'],
     ['catalogue', 'Test catalogue'],
@@ -72,7 +86,7 @@ const NAV = {
   ],
 }
 
-function LoginPage({ onLoggedIn }) {
+function LoginPage({ onLoggedIn, onCreateAccount }) {
   const [mobile, setMobile] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -107,6 +121,10 @@ function LoginPage({ onLoggedIn }) {
             {busy ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
+        <p className="link-row">
+          New patient?{' '}
+          <button type="button" className="link-btn" onClick={onCreateAccount}>Create an account</button>
+        </p>
         <p className="muted" style={{ marginTop: 16 }}>
           Demo seed accounts use the password set by the seed scripts. If login fails with 401, check the mobile number and password, or that the account is active.
         </p>
@@ -120,6 +138,7 @@ export default function App() {
   const [view, setView] = useState('dashboard')
   const [checking, setChecking] = useState(true)
   const [loadError, setLoadError] = useState('')
+  const [showSignup, setShowSignup] = useState(false)
 
   const loadMe = useCallback(async () => {
     if (!getToken()) {
@@ -166,7 +185,9 @@ export default function App() {
             <ErrorBanner error={`Could not reach the backend: ${loadError}`} />
           </div>
         ) : null}
-        <LoginPage onLoggedIn={loadMe} />
+        {showSignup
+          ? <SignupPage onSignedUp={() => { setShowSignup(false); loadMe() }} onBack={() => setShowSignup(false)} />
+          : <LoginPage onLoggedIn={loadMe} onCreateAccount={() => setShowSignup(true)} />}
       </>
     )
   }
@@ -179,14 +200,18 @@ export default function App() {
   // did not list Inventory, even though the backend allows staff reads.
   // The backend still enforces every guard; this only stops dead links.
   const STAFF_VIEWS = ['dashboard', 'patients', 'orders', 'reports', 'catalogue', 'medicines', 'inventory', 'purchases', 'prescriptions', 'sales', 'chat']
-  const PATIENT_VIEWS = ['dashboard', 'orders', 'reports', 'catalogue', 'medicines', 'prescriptions', 'sales', 'chat']
-  const allowedViews = userRole(user) === 'PATIENT'
-  ? PATIENT_VIEWS
-  : userRole(user) === 'SYSTEM_ADMIN'
-    ? [...STAFF_VIEWS, 'users', 'patient-accounts']
-    : userRole(user) === 'RECEPTIONIST'
-      ? [...STAFF_VIEWS, 'patient-accounts']
-      : STAFF_VIEWS
+  const PATIENT_VIEWS = ['dashboard', 'book', 'my-appointments', 'orders', 'reports', 'catalogue', 'medicines', 'prescriptions', 'sales', 'chat']
+  const DOCTOR_VIEWS = ['dashboard', 'doctor-appointments', 'doctor-patients']
+  const role = userRole(user)
+  const allowedViews = role === 'PATIENT'
+    ? PATIENT_VIEWS
+    : role === 'DOCTOR'
+      ? DOCTOR_VIEWS
+      : role === 'SYSTEM_ADMIN'
+        ? [...STAFF_VIEWS, 'users', 'patient-accounts', 'doctors', 'appointments']
+        : role === 'RECEPTIONIST'
+          ? [...STAFF_VIEWS, 'patient-accounts', 'appointments']
+          : STAFF_VIEWS
   const activeView = allowedViews.includes(view) ? view : 'dashboard'
 
   return (
@@ -215,7 +240,15 @@ export default function App() {
       </aside>
 
       <main className="main">
-        {activeView === 'dashboard' && <Dashboard user={user} go={setView} />}
+        {activeView === 'dashboard' && (role === 'DOCTOR'
+          ? <DoctorDashboard user={user} go={setView} />
+          : <Dashboard user={user} go={setView} />)}
+        {activeView === 'doctors' && <DoctorsAdminView />}
+        {activeView === 'appointments' && <ReceptionAppointmentsView />}
+        {activeView === 'book' && <BookAppointmentView />}
+        {activeView === 'my-appointments' && <MyAppointmentsView go={setView} />}
+        {activeView === 'doctor-appointments' && <DoctorAppointmentsView />}
+        {activeView === 'doctor-patients' && <DoctorPatientsView />}
         {activeView === 'users' && <UsersView user={user} />}
         {activeView === 'patient-accounts' && <PatientAccountView />}
         {activeView === 'patients' && <PatientsView user={user} />}

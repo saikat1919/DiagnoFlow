@@ -8,6 +8,8 @@ from app.modules.medicines.models import Medicine
 from app.modules.suppliers.models import Supplier
 from app.modules.inventory.models import MedicineBatch, StockMovement
 from app.modules.purchases.models import PurchaseOrder, PurchaseOrderItem
-from app.modules.prescriptions.models import Prescription, PrescriptionItem
+from app.modules.prescriptions.models import Prescription, PrescriptionItem, PrescriptionTest
 from app.modules.sales.models import Sale, SaleItem
 from app.modules.knowledge.models import KnowledgeChunk
+from app.modules.doctors.models import Doctor, DoctorSchedule
+from app.modules.appointments.models import Appointment

@@ -1,15 +1,16 @@
 import uuid
-
 from app.modules.patients.repositories import PatientRepository
+from app.modules.patients.models import Patient
 from app.modules.users.models import User, Role
 from app.modules.users.repositories import UserRepository
 from app.modules.users.schemas import (CreateUserStaff,
                                        PatientAccountCreate,
+                                       PublicSignup,
                                        ReadUser, UserUpdate, Token)
 from app.core.exceptions.errors import (ConflictError,
                                         UnauthorizedError,
                                         NotFoundError,
-                                        ForbiddenError)
+                                        ForbiddenError, ValidationError)
 from app.core.security import (hash_password,
                                verify_password,
                                create_access_token,
@@ -64,6 +65,41 @@ class UserService:
             role=Role.PATIENT,
             patient_id=patient.id,
             is_active=True
+        )
+        return ReadUser.model_validate(await self.repo.add(user))
+
+    async def signup_patient(self, data: PublicSignup) -> ReadUser:
+        if await self.repo.get_by_mobile_number(data.mobile_number) is not None:
+            raise ConflictError("User", data.mobile_number)
+
+        email = data.email.lower() if data.email else None
+        if email is not None and await self.repo.get_by_email(email) is not None:
+            raise ConflictError("User", email)
+        if await self.patient_repo.get_by_phone(data.mobile_number) is not None:
+            raise ValidationError(
+                "This phone number is already registered at the diagnostic center. "
+                "Please visit the front desk to get your account."
+            )
+
+        patient = Patient(
+            patient_no=await self.patient_repo.next_patient_no(),
+            patient_first_name=data.first_name,
+            patient_last_name=data.last_name,
+            sex=data.sex,
+            age=data.age,
+            phone_number=data.mobile_number,
+        )
+        await self.patient_repo.add(patient)
+
+        user = User(
+            first_name=data.first_name,
+            last_name=data.last_name,
+            mobile_number=data.mobile_number,
+            password=hash_password(data.password),
+            email=email,
+            role=Role.PATIENT,
+            patient_id=patient.id,
+            is_active=True,
         )
         return ReadUser.model_validate(await self.repo.add(user))
 

@@ -222,3 +222,41 @@ tr:last-child td { border-bottom: 0; }
   .sidebar { width: 100%; height: auto; position: static; }
   .sidebar nav { flex-direction: row; flex-wrap: wrap; }
 }
+
+/* ---------- Doctors and appointments ---------- */
+.slot-box { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin: 12px 0; background: #f7faf9; }
+.slot-box.ok { border-color: var(--brand); background: #e9f4f1; }
+.slot-box.no { border-color: #f0b6b1; background: var(--danger-bg); color: var(--danger); }
+.slot-time { font-size: 28px; font-weight: 700; color: var(--brand-dark); margin: 4px 0; }
+.ok-banner {
+  background: #e9f4f1;
+  border: 1px solid var(--brand);
+  color: var(--brand-dark);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+}
+.week-row {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.week-row:last-child { border-bottom: 0; }
+.week-row label { display: flex; gap: 8px; align-items: center; font-weight: 600; }
+.week-row input[type=checkbox] { width: auto; }
+.sessions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.sessions input[type=time] { width: auto; }
+.sessions .sep { color: var(--muted); }
+.sched-lines { margin: 0; padding-left: 16px; font-size: 13px; }
+.link-row { margin-top: 14px; text-align: center; }
+/* Keep the user name, phone number and Log out button at the bottom of the sidebar */
+.sidebar { display: flex; flex-direction: column; }
+.sidebar nav { flex-shrink: 0; margin-bottom: 22px; }
+.sidebar .who { margin-top: auto; flex-shrink: 0; }

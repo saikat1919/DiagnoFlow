@@ -3,11 +3,12 @@ import enum
 from datetime import date
 from sqlalchemy import (String, ForeignKey, Integer,
                         Text, Date, Enum,
-                        CheckConstraint, text)
+                        CheckConstraint, UniqueConstraint, text)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base, TimeStampMixin
 from app.modules.patients.models import Patient
 from app.modules.medicines.models import Medicine
+from app.modules.diagnostic_test_catalogue.models import TestCatalogue
 
 
 class PrescriptionStatus(str, enum.Enum):
@@ -52,9 +53,23 @@ class Prescription(Base, TimeStampMixin):
         server_default=PrescriptionStatus.PENDING.value,
         index=True
     )
-
+    doctor_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey('doctors.id'), nullable=True, index=True
+    )
+    appointment_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey('appointments.id'), nullable=True, unique=True
+    )
+    diagnosis: Mapped[str | None] = mapped_column(Text, nullable=True)
+    diagnostic_order_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey('diagnostic_orders.id'), nullable=True
+    )
     patient: Mapped[Patient] = relationship(lazy="joined")
     items: Mapped[list["PrescriptionItem"]] = relationship(
+        back_populates="prescription",
+        cascade="all, delete-orphan",
+        lazy="selectin"
+    )
+    tests: Mapped[list["PrescriptionTest"]] = relationship(
         back_populates="prescription",
         cascade="all, delete-orphan",
         lazy="selectin"
@@ -117,3 +132,22 @@ class PrescriptionItem(Base, TimeStampMixin):
 
     prescription: Mapped[Prescription] = relationship(back_populates="items")
     medicine: Mapped[Medicine | None] = relationship(lazy="joined")
+
+
+class PrescriptionTest(Base, TimeStampMixin):
+    __tablename__ = 'prescription_tests'
+    __table_args__ = (
+        UniqueConstraint("prescription_id", "test_code", name="prescription_test"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    prescription_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey('prescriptions.id', ondelete='CASCADE'),
+        index=True
+    )
+    test_code: Mapped[str] = mapped_column(
+        ForeignKey('test_catalogue.test_code'), index=True
+    )
+
+    prescription: Mapped[Prescription] = relationship(back_populates="tests")
+    test: Mapped[TestCatalogue] = relationship(lazy="joined")
