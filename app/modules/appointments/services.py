@@ -61,8 +61,13 @@ class AppointmentService:
         self.doctor_repo = doctor_repo
         self.patient_repo = patient_repo
 
-    async def _get_bookable_doctor(self, doctor_id: uuid.UUID) -> Doctor:
-        doctor = await self.doctor_repo.get_by_id(doctor_id)
+    async def _get_bookable_doctor(
+        self, doctor_id: uuid.UUID, *, for_update: bool = False
+    ) -> Doctor:
+        if for_update:
+            doctor = await self.doctor_repo.get_for_update(doctor_id)
+        else:
+            doctor = await self.doctor_repo.get_by_id(doctor_id)
         if doctor is None or not doctor.is_active:
             raise NotFoundError("Doctor", str(doctor_id))
         return doctor
@@ -71,9 +76,15 @@ class AppointmentService:
         self, doctor: Doctor, appointment_date: date
     ) -> tuple[list[tuple[time, time]], list[tuple[time, time]]]:
         all_slots = _make_slots(doctor, appointment_date)
-        taken = await self.repo.get_taken_slot_starts(doctor.id, appointment_date)
-
-        free_slots = [slot for slot in all_slots if slot[0] not in taken]
+        booked_slots = await self.repo.get_booked_slots(doctor.id, appointment_date)
+        free_slots = [
+            (start, end)
+            for start, end in all_slots
+            if not any(
+                start < booked_end and booked_start < end
+                for booked_start, booked_end in booked_slots
+            )
+        ]
 
         now = _now()
         if appointment_date == now.date():
@@ -125,7 +136,8 @@ class AppointmentService:
     async def book_appointment(
         self, patient_id: uuid.UUID, data: AppointmentCreate
     ) -> MyAppointmentRead:
-        doctor = await self._get_bookable_doctor(data.doctor_id)
+        # Bookings and schedule replacements share this lock until commit.
+        doctor = await self._get_bookable_doctor(data.doctor_id, for_update=True)
         _check_date(data.appointment_date)
 
 

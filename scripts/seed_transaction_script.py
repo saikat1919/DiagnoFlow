@@ -11,6 +11,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 from app.db.session import SessionLocal
+from app.modules.appointments.repositories import AppointmentRepository
 from app.modules.diagnostic_orders.models import PaymentStatus as OrderPaymentStatus
 from app.modules.diagnostic_orders.models import WorkStatus
 from app.modules.diagnostic_orders.repositories import DiagnosticOrderRepository
@@ -23,6 +24,7 @@ from app.modules.diagnostic_orders.schemas import (
 )
 from app.modules.diagnostic_orders.services import DiagnosticOrderService
 from app.modules.diagnostic_test_catalogue.repositories import TestCatalogueRepository
+from app.modules.doctors.repositories import DoctorRepository
 from app.modules.inventory.models import MovementType
 from app.modules.inventory.repositories import MedicineBatchRepository, StockMovementRepository
 from app.modules.inventory.schemas import StockMovementCreate
@@ -86,7 +88,13 @@ async def main() -> None:
                 TestReportRepository(session), DiagnosticOrderRepository(session)
             )
             prescription_service = PrescriptionService(
-                PrescriptionRepository(session), patient_repo, medicine_repo
+                repo=PrescriptionRepository(session),
+                patient_repo=patient_repo,
+                medicine_repo=medicine_repo,
+                doctor_repo=DoctorRepository(session),
+                appointment_repo=AppointmentRepository(session),
+                test_repo=test_repo,
+                order_service=order_service,
             )
             sale_service = SaleService(
                 SalesRepository(session), medicine_repo, batch_repo,

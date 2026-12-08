@@ -84,7 +84,7 @@ class DoctorService:
         return DoctorRead.model_validate(await self.repo.save(doctor))
 
     async def replace_schedule(self, doctor_id: uuid.UUID, data: ScheduleReplace) -> DoctorRead:
-        doctor = await self.repo.get_by_id(doctor_id)
+        doctor = await self.repo.get_for_update(doctor_id)
         if doctor is None:
             raise NotFoundError("Doctor", str(doctor_id))
 

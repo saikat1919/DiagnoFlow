@@ -21,6 +21,10 @@ class DoctorRepository:
     async def get_by_id(self, doctor_id: uuid.UUID) -> Doctor | None:
         return await self.db_session.get(Doctor, doctor_id)
 
+    async def get_for_update(self, doctor_id: uuid.UUID) -> Doctor | None:
+        stmt = select(Doctor).where(Doctor.id == doctor_id).with_for_update(of=Doctor)
+        return await self.db_session.scalar(stmt)
+
     async def get_by_user_id(self, user_id: uuid.UUID) -> Doctor | None:
         stmt = select(Doctor).where(Doctor.user_id == user_id)
         return await self.db_session.scalar(stmt)

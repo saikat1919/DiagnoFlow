@@ -32,14 +32,15 @@ class AppointmentRepository:
         return await self.db_session.get(Appointment, appointment_id)
 
 
-    async def get_taken_slot_starts(
+    async def get_booked_slots(
         self, doctor_id: uuid.UUID, appointment_date: date
-    ) -> set[time]:
-        stmt = select(Appointment.slot_start).where(
+    ) -> list[tuple[time, time]]:
+        stmt = select(Appointment.slot_start, Appointment.slot_end).where(
             Appointment.doctor_id == doctor_id,
             Appointment.appointment_date == appointment_date,
         )
-        return set((await self.db_session.scalars(stmt)).all())
+        rows = await self.db_session.execute(stmt)
+        return [(start, end) for start, end in rows]
 
     async def patient_has_booking(
         self, patient_id: uuid.UUID, doctor_id: uuid.UUID, appointment_date: date
